@@ -13,8 +13,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Bot tokeni
-BOT_TOKEN = "8728024061:AAFwWs4dzDlClMpzfYdnFZXfrod1Jmo7TOg"
+# Siz taqdim etgan yangi Telegram bot tokeni
+BOT_TOKEN = "8728024061:AAFs4Gt7Lti21h83-ysREbQ8aZFhI9JpNxo"
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 
 # Vaqtinchalik videolarni saqlash uchun katalog
@@ -42,6 +42,7 @@ def check_status(message: types.Message):
 def handle_download_request(message: types.Message):
     url = message.text.strip()
     
+    # Faqat YouTube linklarini qabul qilish
     if not any(domain in url for domain in ["youtube.com", "youtu.be", "youtube.com/shorts"]):
         bot.reply_to(message, "⚠️ <b>Xatolik:</b> Iltimos, faqat YouTube yoki Shorts havolasini yuboring!")
         return
@@ -49,9 +50,10 @@ def handle_download_request(message: types.Message):
     status_msg = bot.reply_to(message, "🔍 <b>Video tahlil qilinmoqda, kuting...</b>")
     logger.info(f"Foydalanuvchi {message.from_user.id} havola yubordi: {url}")
 
+    # Noyob va xavfsiz fayl nomi andozasi
     file_template = os.path.join(DOWNLOAD_DIR, f"{message.from_user.id}_%(id)s.%(ext)s")
 
-    # Bloklanishlarni aylanib o'tish sozlamalari
+    # Bloklanishlarni aylanib o'tuvchi va faqat barqaror MP4 yuklovchi yt-dlp sozlamalari
     ydl_opts = {
         'format': 'best[ext=mp4]/best', 
         'outtmpl': file_template,
@@ -75,6 +77,7 @@ def handle_download_request(message: types.Message):
     downloaded_file_path = None
 
     try:
+        # Serverga video yuklash bosqichi
         bot.edit_message_text("📥 <b>Video yuklab olinmoqda...</b>", chat_id=message.chat.id, message_id=status_msg.message_id)
         
         with YoutubeDL(ydl_opts) as ydl:
@@ -82,12 +85,14 @@ def handle_download_request(message: types.Message):
             filename = ydl.prepare_filename(info_dict)
             downloaded_file_path = filename
 
+        # Faylni tekshirish
         if not downloaded_file_path or not os.path.exists(downloaded_file_path):
             raise FileNotFoundError("Yuklangan video fayli topilmadi.")
 
         file_size_mb = os.path.getsize(downloaded_file_path) / (1024 * 1024)
-        logger.info(f"Video yuklandi. Hajmi: {file_size_mb:.2f} MB.")
+        logger.info(f"Video muvaffaqiyatli yuklandi. Hajmi: {file_size_mb:.2f} MB.")
 
+        # Telegram botlar uchun 50 MB cheklovini nazorat qilish
         if file_size_mb > 49.9:
             bot.edit_message_text(
                 f"⚠️ <b>Hajm cheklovi:</b> Video hajmi {file_size_mb:.1f} MB ekan.\n"
@@ -98,6 +103,7 @@ def handle_download_request(message: types.Message):
                 os.remove(downloaded_file_path)
             return
 
+        # Videoni Telegram orqali yuborish bosqichi
         bot.edit_message_text("📤 <b>Video Telegram'ga yuklanmoqda...</b>", chat_id=message.chat.id, message_id=status_msg.message_id)
         
         with open(downloaded_file_path, 'rb') as video_file:
@@ -108,6 +114,7 @@ def handle_download_request(message: types.Message):
                 supports_streaming=True
             )
 
+        # Holat xabarini o'chirish va tozalash
         bot.delete_message(chat_id=message.chat.id, message_id=status_msg.message_id)
 
     except Exception as e:
@@ -123,14 +130,15 @@ def handle_download_request(message: types.Message):
         bot.edit_message_text(f"❌ <b>Xatolik yuz berdi:</b>\n<code>{clean_error}</code>", chat_id=message.chat.id, message_id=status_msg.message_id)
 
     finally:
+        # Server xotirasini band qilmaslik uchun vaqtinchalik faylni o'chirish
         if downloaded_file_path and os.path.exists(downloaded_file_path):
             try:
                 os.remove(downloaded_file_path)
-                logger.info(f"Vaqtinchalik fayl o'chirildi: {downloaded_file_path}")
+                logger.info(f"Vaqtinchalik fayl serverdan o'chirildi: {downloaded_file_path}")
             except Exception as cleanup_error:
-                logger.error(f"Tozalashda muammo: {cleanup_error}")
+                logger.error(f"Faylni o'chirishda muammo: {cleanup_error}")
 
 if __name__ == "__main__":
-    logger.info("Bot ishga tushdi...")
+    logger.info("Bot tizimi ishga tushirildi...")
     bot.infinity_polling()
-          
+    
